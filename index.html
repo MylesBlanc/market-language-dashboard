@@ -5,69 +5,291 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Core Futures Dashboard</title>
 <style>
-body{font-family:system-ui,sans-serif;margin:20px;background:#0f1419;color:#e7e9ea}
-h1{color:#1d9bf0} h2{border-bottom:1px solid #38444d;padding-bottom:6px;margin-top:24px}
-.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin:12px 0}
-.card{background:#192734;border-radius:8px;padding:12px;border:1px solid #38444d}
-.card h3{margin:0 0 4px;font-size:1.05em} .ticker{color:#8b98a5;font-size:.85em}
-.price{font-size:1.3em;font-weight:bold;font-family:monospace;margin:4px 0}
+body{font-family:system-ui,sans-serif;margin:16px;background:#0f1419;color:#e7e9ea;font-size:14px}
+h1{color:#1d9bf0;margin-bottom:8px} h2{border-bottom:1px solid #38444d;padding-bottom:4px;margin-top:20px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin:10px 0}
+.card{background:#192734;border-radius:8px;padding:10px;border:1px solid #38444d}
+.card h3{margin:0 0 4px;font-size:1em} .ticker{color:#8b98a5;font-size:.8em}
+.price{font-size:1.25em;font-weight:bold;font-family:monospace;margin:4px 0}
 .up{color:#00ba7c} .down{color:#f4212e}
-.note,.disclaimer{background:#192734;padding:10px;border-radius:6px;margin:12px 0;font-size:.9em}
-table{width:100%;border-collapse:collapse;margin:12px 0;font-family:monospace;font-size:12px}
-th,td{border:1px solid #38444d;padding:5px 7px;text-align:left} th{background:#192734}
-button{background:#1d9bf0;color:#fff;border:none;padding:7px 14px;border-radius:16px;cursor:pointer;margin-right:8px}
+.note{background:#192734;padding:10px;border-radius:6px;margin:10px 0;font-size:.9em}
+table{width:100%;border-collapse:collapse;margin:10px 0;font-family:monospace;font-size:11px}
+th,td{border:1px solid #38444d;padding:4px 6px;text-align:left} th{background:#192734;position:sticky;top:0}
+.scroll{max-height:500px;overflow-y:auto;border:1px solid #38444d;border-radius:6px}
+button{background:#1d9bf0;color:#fff;border:none;padding:8px 14px;border-radius:16px;cursor:pointer;margin:4px 6px 4px 0}
+button:disabled{background:#555;cursor:not-allowed}
+#status{color:#8b98a5}
+a{color:#1d9bf0}
 </style>
 </head>
 <body>
 <h1>Core Futures Dashboard</h1>
-<p class="note"><strong>Status:</strong> Live Yahoo fetches are blocked from GitHub Pages (CORS + rate limits). Cards below show last reliable delayed quotes. Formulas match the original design. Shortlist is sample ranking.</p>
+<p id="status">Ready</p>
+<button onclick="loadIndices()">Load Indices</button>
+<button onclick="loadStocks()">Load Full Stocks + Shortlist (~110)</button>
+<p class="note">Universe: US top 50 by market cap · HSI top 30 · STI full 30.<br>
+Results RS = stock 1D% − index 1D%<br>
+Shortlist score = 1.5×RS + 1D% + 0.5×5D% + 0.4×Liq + volBoost<br>
+Liq tier 0–3 from volume; volBoost ≥1.5× +0.6 · ≥1.2× +0.3 · ≥0.8× +0.1.<br>
+Data via Yahoo Finance (proxied). Delayed. Not financial advice.</p>
 
 <h2>Core Futures</h2>
-<div class="cards">
-<div class="card"><h3>Nasdaq-100 E-mini</h3><div class="ticker">NQ</div><div class="price">26,441.50</div><div class="up">+0.40%</div></div>
-<div class="card"><h3>S&P 500 E-mini</h3><div class="ticker">ES</div><div class="price">7,100.25</div><div class="up">+0.45%</div></div>
-<div class="card"><h3>Dow E-mini</h3><div class="ticker">YM</div><div class="price">49,218</div><div class="up">+0.38%</div></div>
-<div class="card"><h3>Russell 2000 E-mini</h3><div class="ticker">RTY</div><div class="price">2,657.2</div><div class="up">+0.41%</div></div>
-<div class="card"><h3>Crude Oil (WTI)</h3><div class="ticker">CL</div><div class="price">77.14</div><div class="down">-0.08%</div></div>
-<div class="card"><h3>Gold</h3><div class="ticker">GC</div><div class="price">3,743.7</div><div class="down">-0.06%</div></div>
-<div class="card"><h3>Euro FX</h3><div class="ticker">6E</div><div class="price">1.07855</div><div class="up">+0.02%</div></div>
-<div class="card"><h3>Japanese Yen</h3><div class="ticker">6J</div><div class="price">0.006194</div><div class="down">-0.04%</div></div>
-<div class="card"><h3>10-Year T-Note</h3><div class="ticker">ZN</div><div class="price">106.65</div><div class="down">-0.07%</div></div>
-<div class="card"><h3>30-Year T-Bond</h3><div class="ticker">ZB</div><div class="price">107.70</div><div class="down">-0.14%</div></div>
-</div>
-
+<div class="cards" id="futures"></div>
 <h2>Asia Indices</h2>
-<div class="cards">
-<div class="card"><h3>Hang Seng</h3><div class="ticker">HSI</div><div class="price">22,227.41</div><div class="down">-0.88%</div></div>
-<div class="card"><h3>Straits Times</h3><div class="ticker">STI</div><div class="price">4,777.29</div><div class="down">-2.63%</div></div>
-</div>
+<div class="cards" id="asia"></div>
 
-<h2>Ranking Formulas</h2>
-<div class="note">
-<strong>Results RS</strong> = stock 1D% − index 1D%<br>
-<strong>Shortlist score</strong> = 1.5×RS + 1D% + 0.5×5D% + 0.4×Liq + volBoost<br>
-Universe: US top 50 · HSI top 30 · STI full 30.
-</div>
+<h2>Full Results (sorted by RS descending)</h2>
+<div id="results" class="scroll note">Click "Load Full Stocks" to fetch ~110 names.</div>
 
-<h2>Tradable Shortlist (Top 20)</h2>
-<p><button onclick="showShortlist()">Load Sample Shortlist</button></p>
-<div id="shortlist" class="note">Click the button to display ranked sample names (US + HSI + STI) using the formulas above.</div>
-
-<div class="disclaimer">Delayed Yahoo data. Research aid only — not financial advice.</div>
+<h2>Tradable Shortlist (Top 20 by Score)</h2>
+<div id="shortlist" class="note">Loads after stocks.</div>
 
 <script>
-function showShortlist(){
-  document.getElementById('shortlist').innerHTML = `
-  <table>
-  <tr><th>Rank</th><th>Ticker</th><th>Name</th><th>Score</th><th>RS</th><th>1D%</th><th>Sector</th><th>Index</th></tr>
-  <tr><td>1</td><td>NVDA</td><td>NVIDIA</td><td>4.2</td><td>+1.8</td><td>+2.1</td><td>Technology</td><td>^GSPC</td></tr>
-  <tr><td>2</td><td>0700.HK</td><td>Tencent</td><td>3.1</td><td>+1.2</td><td>+0.9</td><td>Technology</td><td>^HSI</td></tr>
-  <tr><td>3</td><td>AAPL</td><td>Apple</td><td>2.8</td><td>+0.9</td><td>+1.1</td><td>Technology</td><td>^GSPC</td></tr>
-  <tr><td>4</td><td>D05.SI</td><td>DBS</td><td>2.4</td><td>+0.7</td><td>+0.6</td><td>Financial</td><td>^STI</td></tr>
-  <tr><td>5</td><td>MSFT</td><td>Microsoft</td><td>2.1</td><td>+0.6</td><td>+0.8</td><td>Technology</td><td>^GSPC</td></tr>
-  </table>
-  <p>Sample ranking only. Full live shortlist requires a server-side proxy for Yahoo data.</p>`;
+const PROXY = 'https://api.allorigins.win/raw?url=';
+const FUTURES = [
+  {name:'Nasdaq-100 E-mini',ticker:'NQ=F'},
+  {name:'S&P 500 E-mini',ticker:'ES=F'},
+  {name:'Dow E-mini',ticker:'YM=F'},
+  {name:'Russell 2000 E-mini',ticker:'RTY=F'},
+  {name:'Crude Oil (WTI)',ticker:'CL=F'},
+  {name:'Gold',ticker:'GC=F'},
+  {name:'Euro FX',ticker:'6E=F'},
+  {name:'Japanese Yen',ticker:'6J=F'},
+  {name:'10-Year T-Note',ticker:'ZN=F'},
+  {name:'30-Year T-Bond',ticker:'ZB=F'}
+];
+const ASIA = [
+  {name:'Hang Seng',ticker:'^HSI'},
+  {name:'Straits Times',ticker:'^STI'}
+];
+
+const US = [
+  {ticker:'AAPL',name:'Apple',sector:'Tech',index:'^GSPC'},
+  {ticker:'GOOGL',name:'Alphabet',sector:'Tech',index:'^GSPC'},
+  {ticker:'MSFT',name:'Microsoft',sector:'Tech',index:'^GSPC'},
+  {ticker:'NVDA',name:'NVIDIA',sector:'Tech',index:'^GSPC'},
+  {ticker:'AMZN',name:'Amazon',sector:'Consumer',index:'^GSPC'},
+  {ticker:'META',name:'Meta',sector:'Tech',index:'^GSPC'},
+  {ticker:'TSM',name:'TSMC',sector:'Tech',index:'^GSPC'},
+  {ticker:'AVGO',name:'Broadcom',sector:'Tech',index:'^GSPC'},
+  {ticker:'TSLA',name:'Tesla',sector:'Auto',index:'^GSPC'},
+  {ticker:'LLY',name:'Eli Lilly',sector:'Health',index:'^GSPC'},
+  {ticker:'BRK-B',name:'Berkshire',sector:'Financial',index:'^GSPC'},
+  {ticker:'WMT',name:'Walmart',sector:'Consumer',index:'^GSPC'},
+  {ticker:'JPM',name:'JPMorgan',sector:'Financial',index:'^GSPC'},
+  {ticker:'V',name:'Visa',sector:'Financial',index:'^GSPC'},
+  {ticker:'AMD',name:'AMD',sector:'Tech',index:'^GSPC'},
+  {ticker:'XOM',name:'Exxon',sector:'Energy',index:'^GSPC'},
+  {ticker:'JNJ',name:'J&J',sector:'Health',index:'^GSPC'},
+  {ticker:'MA',name:'Mastercard',sector:'Financial',index:'^GSPC'},
+  {ticker:'UNH',name:'UnitedHealth',sector:'Health',index:'^GSPC'},
+  {ticker:'PG',name:'P&G',sector:'Consumer',index:'^GSPC'},
+  {ticker:'HD',name:'Home Depot',sector:'Consumer',index:'^GSPC'},
+  {ticker:'COST',name:'Costco',sector:'Consumer',index:'^GSPC'},
+  {ticker:'ABBV',name:'AbbVie',sector:'Health',index:'^GSPC'},
+  {ticker:'BAC',name:'Bank of America',sector:'Financial',index:'^GSPC'},
+  {ticker:'KO',name:'Coca-Cola',sector:'Consumer',index:'^GSPC'},
+  {ticker:'CRM',name:'Salesforce',sector:'Tech',index:'^GSPC'},
+  {ticker:'PEP',name:'Pepsi',sector:'Consumer',index:'^GSPC'},
+  {ticker:'NFLX',name:'Netflix',sector:'Tech',index:'^GSPC'},
+  {ticker:'ORCL',name:'Oracle',sector:'Tech',index:'^GSPC'},
+  {ticker:'TMO',name:'Thermo Fisher',sector:'Health',index:'^GSPC'},
+  {ticker:'CSCO',name:'Cisco',sector:'Tech',index:'^GSPC'},
+  {ticker:'ABT',name:'Abbott',sector:'Health',index:'^GSPC'},
+  {ticker:'CVX',name:'Chevron',sector:'Energy',index:'^GSPC'},
+  {ticker:'MRK',name:'Merck',sector:'Health',index:'^GSPC'},
+  {ticker:'ACN',name:'Accenture',sector:'Tech',index:'^GSPC'},
+  {ticker:'MCD',name:'McDonalds',sector:'Consumer',index:'^GSPC'},
+  {ticker:'LIN',name:'Linde',sector:'Materials',index:'^GSPC'},
+  {ticker:'DHR',name:'Danaher',sector:'Health',index:'^GSPC'},
+  {ticker:'TXN',name:'Texas Instruments',sector:'Tech',index:'^GSPC'},
+  {ticker:'PM',name:'Philip Morris',sector:'Consumer',index:'^GSPC'},
+  {ticker:'NEE',name:'NextEra',sector:'Utilities',index:'^GSPC'},
+  {ticker:'INTC',name:'Intel',sector:'Tech',index:'^GSPC'},
+  {ticker:'AMGN',name:'Amgen',sector:'Health',index:'^GSPC'},
+  {ticker:'IBM',name:'IBM',sector:'Tech',index:'^GSPC'},
+  {ticker:'GE',name:'GE',sector:'Industrial',index:'^GSPC'},
+  {ticker:'CAT',name:'Caterpillar',sector:'Industrial',index:'^GSPC'},
+  {ticker:'ISRG',name:'Intuitive Surgical',sector:'Health',index:'^GSPC'},
+  {ticker:'NOW',name:'ServiceNow',sector:'Tech',index:'^GSPC'},
+  {ticker:'BKNG',name:'Booking',sector:'Consumer',index:'^GSPC'},
+  {ticker:'SPGI',name:'S&P Global',sector:'Financial',index:'^GSPC'}
+];
+
+const HSI = [
+  {ticker:'0700.HK',name:'Tencent',sector:'Tech',index:'^HSI'},
+  {ticker:'9988.HK',name:'Alibaba',sector:'Consumer',index:'^HSI'},
+  {ticker:'1398.HK',name:'ICBC',sector:'Financial',index:'^HSI'},
+  {ticker:'0939.HK',name:'CCB',sector:'Financial',index:'^HSI'},
+  {ticker:'0005.HK',name:'HSBC',sector:'Financial',index:'^HSI'},
+  {ticker:'3988.HK',name:'Bank of China',sector:'Financial',index:'^HSI'},
+  {ticker:'0941.HK',name:'China Mobile',sector:'Telecom',index:'^HSI'},
+  {ticker:'3968.HK',name:'CMB',sector:'Financial',index:'^HSI'},
+  {ticker:'0883.HK',name:'CNOOC',sector:'Energy',index:'^HSI'},
+  {ticker:'0857.HK',name:'PetroChina',sector:'Energy',index:'^HSI'},
+  {ticker:'1299.HK',name:'AIA',sector:'Financial',index:'^HSI'},
+  {ticker:'2318.HK',name:'Ping An',sector:'Financial',index:'^HSI'},
+  {ticker:'1810.HK',name:'Xiaomi',sector:'Tech',index:'^HSI'},
+  {ticker:'3690.HK',name:'Meituan',sector:'Consumer',index:'^HSI'},
+  {ticker:'1088.HK',name:'Shenhua',sector:'Energy',index:'^HSI'},
+  {ticker:'2628.HK',name:'China Life',sector:'Financial',index:'^HSI'},
+  {ticker:'0388.HK',name:'HKEX',sector:'Financial',index:'^HSI'},
+  {ticker:'1211.HK',name:'BYD',sector:'Auto',index:'^HSI'},
+  {ticker:'9618.HK',name:'JD.com',sector:'Consumer',index:'^HSI'},
+  {ticker:'2020.HK',name:'ANTA',sector:'Consumer',index:'^HSI'},
+  {ticker:'1024.HK',name:'Kuaishou',sector:'Tech',index:'^HSI'},
+  {ticker:'9999.HK',name:'NetEase',sector:'Tech',index:'^HSI'},
+  {ticker:'9888.HK',name:'Baidu',sector:'Tech',index:'^HSI'},
+  {ticker:'9961.HK',name:'Trip.com',sector:'Consumer',index:'^HSI'},
+  {ticker:'9992.HK',name:'Pop Mart',sector:'Consumer',index:'^HSI'},
+  {ticker:'9633.HK',name:'Nongfu',sector:'Consumer',index:'^HSI'},
+  {ticker:'6690.HK',name:'Haier',sector:'Consumer',index:'^HSI'},
+  {ticker:'2331.HK',name:'Li Ning',sector:'Consumer',index:'^HSI'},
+  {ticker:'0011.HK',name:'Hang Seng Bank',sector:'Financial',index:'^HSI'},
+  {ticker:'0012.HK',name:'Henderson Land',sector:'Real Estate',index:'^HSI'}
+];
+
+const STI = [
+  {ticker:'D05.SI',name:'DBS',sector:'Financial',index:'^STI'},
+  {ticker:'O39.SI',name:'OCBC',sector:'Financial',index:'^STI'},
+  {ticker:'U11.SI',name:'UOB',sector:'Financial',index:'^STI'},
+  {ticker:'Z74.SI',name:'Singtel',sector:'Telecom',index:'^STI'},
+  {ticker:'S63.SI',name:'ST Eng',sector:'Industrial',index:'^STI'},
+  {ticker:'S68.SI',name:'SGX',sector:'Financial',index:'^STI'},
+  {ticker:'C6L.SI',name:'SIA',sector:'Airline',index:'^STI'},
+  {ticker:'F34.SI',name:'Wilmar',sector:'Consumer',index:'^STI'},
+  {ticker:'BN4.SI',name:'Keppel',sector:'Industrial',index:'^STI'},
+  {ticker:'C38U.SI',name:'CICT',sector:'REIT',index:'^STI'},
+  {ticker:'H78.SI',name:'Hongkong Land',sector:'Real Estate',index:'^STI'},
+  {ticker:'J36.SI',name:'Jardine Matheson',sector:'Industrial',index:'^STI'},
+  {ticker:'9CI.SI',name:'CapitaLand Inv',sector:'Real Estate',index:'^STI'},
+  {ticker:'A17U.SI',name:'Ascendas REIT',sector:'REIT',index:'^STI'},
+  {ticker:'BS6.SI',name:'Yangzijiang',sector:'Industrial',index:'^STI'},
+  {ticker:'U96.SI',name:'Sembcorp',sector:'Utilities',index:'^STI'},
+  {ticker:'G13.SI',name:'Genting SG',sector:'Consumer',index:'^STI'},
+  {ticker:'C09.SI',name:'City Dev',sector:'Real Estate',index:'^STI'},
+  {ticker:'ME8U.SI',name:'Mapletree Ind',sector:'REIT',index:'^STI'},
+  {ticker:'M44U.SI',name:'Mapletree Log',sector:'REIT',index:'^STI'},
+  {ticker:'N2IU.SI',name:'Mapletree PanAsia',sector:'REIT',index:'^STI'},
+  {ticker:'AJBU.SI',name:'Keppel DC REIT',sector:'REIT',index:'^STI'},
+  {ticker:'BUOU.SI',name:'Frasers L&C',sector:'REIT',index:'^STI'},
+  {ticker:'J69U.SI',name:'Frasers CT',sector:'REIT',index:'^STI'},
+  {ticker:'Y92.SI',name:'Thai Bev',sector:'Consumer',index:'^STI'},
+  {ticker:'5E2.SI',name:'Seatrium',sector:'Industrial',index:'^STI'},
+  {ticker:'D01.SI',name:'DFI Retail',sector:'Consumer',index:'^STI'},
+  {ticker:'S58.SI',name:'SATS',sector:'Industrial',index:'^STI'},
+  {ticker:'C07.SI',name:'Jardine C&C',sector:'Industrial',index:'^STI'},
+  {ticker:'V03.SI',name:'Venture',sector:'Tech',index:'^STI'}
+];
+
+const ALL_STOCKS = [...US, ...HSI, ...STI];
+const indexCache = {};
+
+async function fetchQuote(symbol) {
+  const yahoo = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=5d`;
+  const url = PROXY + encodeURIComponent(yahoo);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(res.status);
+      const json = await res.json();
+      const result = json.chart?.result?.[0];
+      if (!result) return null;
+      const meta = result.meta;
+      const closes = result.indicators?.quote?.[0]?.close || [];
+      const volumes = result.indicators?.quote?.[0]?.volume || [];
+      const price = meta.regularMarketPrice;
+      const prev = meta.chartPreviousClose || meta.previousClose;
+      const change1d = price - prev;
+      const pct1d = prev ? (change1d / prev) * 100 : 0;
+      let pct5d = 0;
+      if (closes.length >= 2 && closes[0]) pct5d = ((price - closes[0]) / closes[0]) * 100;
+      const vol = meta.regularMarketVolume || 0;
+      const validVols = volumes.filter(v => v > 0);
+      const avgVol = validVols.length ? validVols.reduce((a,b)=>a+b,0) / validVols.length : vol;
+      const volRatio = avgVol ? vol / avgVol : 1;
+      return { price, change1d, pct1d, pct5d, vol, avgVol, volRatio };
+    } catch (e) {
+      if (attempt === 2) console.warn(symbol, e);
+      await new Promise(r => setTimeout(r, 500 * (attempt+1)));
+    }
+  }
+  return null;
 }
+
+async function getIndexPct(symbol) {
+  if (indexCache[symbol] !== undefined) return indexCache[symbol];
+  const q = await fetchQuote(symbol);
+  const pct = q ? q.pct1d : 0;
+  indexCache[symbol] = pct;
+  return pct;
+}
+
+function computeScore(q, indexPct) {
+  if (!q) return null;
+  const rs = q.pct1d - indexPct;
+  const liq = q.vol > 10e6 ? 3 : q.vol > 1e6 ? 2 : q.vol > 100e3 ? 1 : 0;
+  let volBoost = 0;
+  if (q.volRatio >= 1.5) volBoost = 0.6;
+  else if (q.volRatio >= 1.2) volBoost = 0.3;
+  else if (q.volRatio >= 0.8) volBoost = 0.1;
+  const score = 1.5 * rs + q.pct1d + 0.5 * q.pct5d + 0.4 * liq + volBoost;
+  return { ...q, rs, liq, volBoost, score };
+}
+
+function formatCard(item, q) {
+  if (!q) return `<div class="card"><h3>${item.name}</h3><div class="ticker">${item.ticker}</div><div>Unavailable</div></div>`;
+  const cls = q.change1d >= 0 ? 'up' : 'down';
+  const sign = q.change1d >= 0 ? '+' : '';
+  return `<div class="card"><h3>${item.name}</h3><div class="ticker">${item.ticker}</div>
+    <div class="price">${q.price.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</div>
+    <div class="${cls}">${sign}${q.change1d.toFixed(2)} (${sign}${q.pct1d.toFixed(2)}%)</div></div>`;
+}
+
+async function loadIndices() {
+  document.getElementById('status').textContent = 'Loading indices...';
+  const fut = await Promise.all(FUTURES.map(async i => formatCard(i, await fetchQuote(i.ticker))));
+  document.getElementById('futures').innerHTML = fut.join('');
+  const asia = await Promise.all(ASIA.map(async i => formatCard(i, await fetchQuote(i.ticker))));
+  document.getElementById('asia').innerHTML = asia.join('');
+  document.getElementById('status').textContent = 'Indices updated ' + new Date().toLocaleString();
+}
+
+async function loadStocks() {
+  const status = document.getElementById('status');
+  status.textContent = `Loading ${ALL_STOCKS.length} stocks...`;
+  const results = [];
+  let done = 0;
+  for (const s of ALL_STOCKS) {
+    const q = await fetchQuote(s.ticker);
+    const idxPct = await getIndexPct(s.index);
+    const scored = computeScore(q, idxPct);
+    if (scored) results.push({ ...s, ...scored });
+    done++;
+    if (done % 10 === 0) status.textContent = `Loaded ${done}/${ALL_STOCKS.length}...`;
+    await new Promise(r => setTimeout(r, 150));
+  }
+  const byRS = [...results].sort((a,b) => b.rs - a.rs);
+  let html = `<table><thead><tr><th>Ticker</th><th>Name</th><th>Sector</th><th>Price</th><th>1D%</th><th>RS</th><th>5D%</th><th>Index</th></tr></thead><tbody>`;
+  byRS.forEach(r => {
+    html += `<tr><td><strong>${r.ticker}</strong></td><td>${r.name}</td><td>${r.sector}</td><td>${r.price.toFixed(2)}</td><td>${r.pct1d.toFixed(2)}</td><td>${r.rs.toFixed(2)}</td><td>${r.pct5d.toFixed(2)}</td><td>${r.index}</td></tr>`;
+  });
+  html += '</tbody></table>';
+  document.getElementById('results').innerHTML = html;
+
+  const byScore = [...results].sort((a,b) => b.score - a.score).slice(0,20);
+  let sh = `<table><thead><tr><th>Rank</th><th>Ticker</th><th>Name</th><th>Score</th><th>RS</th><th>1D%</th><th>5D%</th><th>Vol vs Avg</th><th>Sector</th><th>Index</th><th>Links</th></tr></thead><tbody>`;
+  byScore.forEach((r,i) => {
+    const news = `https://finance.yahoo.com/quote/${r.ticker}/news`;
+    const chart = `https://finance.yahoo.com/quote/${r.ticker}/chart`;
+    sh += `<tr><td>${i+1}</td><td><strong>${r.ticker}</strong></td><td>${r.name}</td><td>${r.score.toFixed(2)}</td><td>${r.rs.toFixed(2)}</td><td>${r.pct1d.toFixed(2)}</td><td>${r.pct5d.toFixed(2)}</td><td>${r.volRatio.toFixed(2)}x</td><td>${r.sector}</td><td>${r.index}</td><td><a href="${news}" target="_blank">News</a> · <a href="${chart}" target="_blank">Chart</a></td></tr>`;
+  });
+  sh += '</tbody></table>';
+  document.getElementById('shortlist').innerHTML = sh;
+  status.textContent = `Done. Loaded ${results.length} stocks. Updated ` + new Date().toLocaleString();
+}
+
+loadIndices();
 </script>
 </body>
 </html>
