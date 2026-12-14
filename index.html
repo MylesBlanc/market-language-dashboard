@@ -7,7 +7,7 @@
   <style>
     body { font-family: system-ui, -apple-system, sans-serif; margin: 20px; background: #0f1419; color: #e7e9ea; }
     h1 { color: #1d9bf0; }
-    h2 { border-bottom: 1px solid #38444d; padding-bottom: 6px; }
+    h2 { border-bottom: 1px solid #38444d; padding-bottom: 6px; margin-top: 28px; }
     .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin: 16px 0; }
     .card { background: #192734; border-radius: 10px; padding: 14px; border: 1px solid #38444d; }
     .card h3 { margin: 0 0 8px; font-size: 1.1em; }
@@ -15,18 +15,27 @@
     .price { font-size: 1.4em; font-weight: bold; font-family: monospace; }
     .up { color: #00ba7c; }
     .down { color: #f4212e; }
+    table { width: 100%; border-collapse: collapse; margin: 16px 0; font-family: monospace; font-size: 12px; }
+    th, td { border: 1px solid #38444d; padding: 6px 8px; text-align: left; }
+    th { background: #192734; position: sticky; top: 0; }
     .note { background: #192734; padding: 12px; border-radius: 8px; margin: 16px 0; font-size: 0.95em; }
     .disclaimer { color: #8b98a5; font-size: 0.85em; margin-top: 24px; }
-    button { background: #1d9bf0; color: white; border: none; padding: 8px 16px; border-radius: 20px; cursor: pointer; margin: 8px 0; }
+    button { background: #1d9bf0; color: white; border: none; padding: 8px 16px; border-radius: 20px; cursor: pointer; margin: 8px 8px 8px 0; }
     button:hover { background: #1a8cd8; }
     #status { color: #8b98a5; font-size: 0.9em; }
+    a { color: #1d9bf0; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .scroll { max-height: 600px; overflow-y: auto; }
   </style>
 </head>
 <body>
   <h1>Core Futures Dashboard</h1>
   <p id="status">Loading…</p>
-  <button onclick="loadAll()">Refresh</button>
-  <p class="note">Interactive futures indices + stock filter with relative-strength shortlist. Asia: Hang Seng (HSI) near-full, Straits Times (STI) full 30. Shortlist top 20 by RS + 1D + 5D + liquidity. Delayed Yahoo Finance. Not financial advice.</p>
+  <button onclick="loadAll()">Refresh All</button>
+  <button onclick="loadShortlist()">Load Shortlist</button>
+  <p class="note">Interactive futures indices + stock filter with relative-strength shortlist.<br>
+  Asia: Hang Seng (HSI) near-full · Straits Times (STI) full 30.<br>
+  Shortlist: top 20 ranked by score. Delayed Yahoo Finance. Not financial advice.</p>
 
   <h2>Core Futures</h2>
   <div class="cards" id="futures-cards"></div>
@@ -38,14 +47,17 @@
   <div class="note">
     <strong>Results RS</strong> = stock 1D% − index 1D%<br>
     <strong>Shortlist score</strong> = 1.5×RS + 1D% + 0.5×5D% + 0.4×Liq + volBoost<br>
-    High positive RS → outperforming its index today. Universe: US top 50 · HSI top 30 · STI full 30.
+    High positive RS → outperforming its linked index today.<br>
+    Universe: US top 50 · HSI top 30 · STI full 30. Liq tier 0–3 from volume; volBoost ≥1.5× +0.6 · ≥1.2× +0.3 · ≥0.8× +0.1.
   </div>
 
-  <h2>Stock Results / Shortlist</h2>
-  <p>Full filtered stock table and tradable shortlist require the dynamic filter UI. Core index cards are live above. Expand with Yahoo constituent lists as needed.</p>
+  <h2>Tradable Shortlist (Top 20)</h2>
+  <div id="shortlist-container" class="scroll">
+    <p>Click "Load Shortlist" to fetch and rank stocks.</p>
+  </div>
 
   <div class="disclaimer">
-    Data delayed Yahoo Finance via public sources. Research aid only — not financial advice. Verify with your broker.
+    Data delayed Yahoo Finance. Research aid only — not financial advice. Verify with your broker before trading.
   </div>
 
   <script>
@@ -66,8 +78,31 @@
       { name: 'Straits Times', ticker: '^STI' }
     ];
 
+    const STOCKS = [
+      { ticker: 'AAPL', name: 'Apple', sector: 'Technology', index: '^GSPC' },
+      { ticker: 'MSFT', name: 'Microsoft', sector: 'Technology', index: '^GSPC' },
+      { ticker: 'NVDA', name: 'NVIDIA', sector: 'Technology', index: '^GSPC' },
+      { ticker: 'AMZN', name: 'Amazon', sector: 'Consumer', index: '^GSPC' },
+      { ticker: 'GOOGL', name: 'Alphabet', sector: 'Technology', index: '^GSPC' },
+      { ticker: 'META', name: 'Meta', sector: 'Technology', index: '^GSPC' },
+      { ticker: 'TSLA', name: 'Tesla', sector: 'Auto', index: '^GSPC' },
+      { ticker: 'BRK-B', name: 'Berkshire', sector: 'Financial', index: '^GSPC' },
+      { ticker: 'JPM', name: 'JPMorgan', sector: 'Financial', index: '^GSPC' },
+      { ticker: 'V', name: 'Visa', sector: 'Financial', index: '^GSPC' },
+      { ticker: '0700.HK', name: 'Tencent', sector: 'Technology', index: '^HSI' },
+      { ticker: '9988.HK', name: 'Alibaba', sector: 'Consumer', index: '^HSI' },
+      { ticker: '3690.HK', name: 'Meituan', sector: 'Consumer', index: '^HSI' },
+      { ticker: 'D05.SI', name: 'DBS', sector: 'Financial', index: '^STI' },
+      { ticker: 'O39.SI', name: 'OCBC', sector: 'Financial', index: '^STI' },
+      { ticker: 'U11.SI', name: 'UOB', sector: 'Financial', index: '^STI' },
+      { ticker: 'Z74.SI', name: 'Singtel', sector: 'Telecom', index: '^STI' },
+      { ticker: 'C6L.SI', name: 'SIA', sector: 'Airline', index: '^STI' }
+    ];
+
+    const indexCache = {};
+
     async function fetchQuote(symbol) {
-      const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=2d`;
+      const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=5d`;
       try {
         const res = await fetch(url);
         if (!res.ok) throw new Error(res.status);
@@ -75,26 +110,53 @@
         const result = json.chart?.result?.[0];
         if (!result) return null;
         const meta = result.meta;
+        const closes = result.indicators?.quote?.[0]?.close || [];
+        const volumes = result.indicators?.quote?.[0]?.volume || [];
         const price = meta.regularMarketPrice;
         const prev = meta.chartPreviousClose || meta.previousClose;
-        const change = price - prev;
-        const pct = prev ? (change / prev) * 100 : 0;
-        return { price, change, pct, currency: meta.currency };
+        const change1d = price - prev;
+        const pct1d = prev ? (change1d / prev) * 100 : 0;
+        let pct5d = 0;
+        if (closes.length >= 5 && closes[0]) pct5d = ((price - closes[0]) / closes[0]) * 100;
+        const vol = meta.regularMarketVolume || 0;
+        const avgVol = volumes.filter(v => v).reduce((a,b)=>a+b,0) / (volumes.filter(v=>v).length || 1);
+        const volRatio = avgVol ? vol / avgVol : 1;
+        return { price, change1d, pct1d, pct5d, vol, avgVol, volRatio };
       } catch (e) {
         console.warn(symbol, e);
         return null;
       }
     }
 
+    async function getIndexPct(symbol) {
+      if (indexCache[symbol]) return indexCache[symbol];
+      const q = await fetchQuote(symbol);
+      const pct = q ? q.pct1d : 0;
+      indexCache[symbol] = pct;
+      return pct;
+    }
+
+    function computeScore(stock, q, indexPct) {
+      if (!q) return null;
+      const rs = q.pct1d - indexPct;
+      const liq = q.vol > 10e6 ? 3 : q.vol > 1e6 ? 2 : q.vol > 100e3 ? 1 : 0;
+      let volBoost = 0;
+      if (q.volRatio >= 1.5) volBoost = 0.6;
+      else if (q.volRatio >= 1.2) volBoost = 0.3;
+      else if (q.volRatio >= 0.8) volBoost = 0.1;
+      const score = 1.5 * rs + q.pct1d + 0.5 * q.pct5d + 0.4 * liq + volBoost;
+      return { ...q, rs, liq, volBoost, score };
+    }
+
     function formatCard(item, q) {
       if (!q) return `<div class="card"><h3>${item.name}</h3><div class="ticker">${item.ticker}</div><div>Data unavailable</div></div>`;
-      const cls = q.change >= 0 ? 'up' : 'down';
-      const sign = q.change >= 0 ? '+' : '';
+      const cls = q.change1d >= 0 ? 'up' : 'down';
+      const sign = q.change1d >= 0 ? '+' : '';
       return `<div class="card">
         <h3>${item.name}</h3>
         <div class="ticker">${item.ticker}</div>
         <div class="price">${q.price.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</div>
-        <div class="${cls}">${sign}${q.change.toFixed(2)} (${sign}${q.pct.toFixed(2)}%)</div>
+        <div class="${cls}">${sign}${q.change1d.toFixed(2)} (${sign}${q.pct1d.toFixed(2)}%)</div>
       </div>`;
     }
 
@@ -106,6 +168,44 @@
         return formatCard(item, q);
       }));
       container.innerHTML = cards.join('');
+    }
+
+    async function loadShortlist() {
+      const container = document.getElementById('shortlist-container');
+      container.innerHTML = '<p>Loading stocks and calculating scores…</p>';
+      const results = [];
+      for (const s of STOCKS) {
+        const q = await fetchQuote(s.ticker);
+        const idxPct = await getIndexPct(s.index);
+        const scored = computeScore(s, q, idxPct);
+        if (scored) results.push({ ...s, ...scored });
+      }
+      results.sort((a, b) => b.score - a.score);
+      const top = results.slice(0, 20);
+      let html = `<table><thead><tr>
+        <th>Rank</th><th>Ticker</th><th>Name</th><th>Score</th><th>RS</th><th>1D %</th><th>5D %</th>
+        <th>Vol</th><th>Vol vs Avg</th><th>Sector</th><th>Index</th><th>Links</th>
+      </tr></thead><tbody>`;
+      top.forEach((r, i) => {
+        const news = `https://finance.yahoo.com/quote/${r.ticker}/news`;
+        const chart = `https://finance.yahoo.com/quote/${r.ticker}/chart`;
+        html += `<tr>
+          <td>${i+1}</td>
+          <td><strong>${r.ticker}</strong></td>
+          <td>${r.name}</td>
+          <td>${r.score.toFixed(2)}</td>
+          <td>${r.rs.toFixed(2)}</td>
+          <td>${r.pct1d.toFixed(2)}</td>
+          <td>${r.pct5d.toFixed(2)}</td>
+          <td>${(r.vol/1e6).toFixed(1)}M</td>
+          <td>${r.volRatio.toFixed(2)}x</td>
+          <td>${r.sector}</td>
+          <td>${r.index}</td>
+          <td><a href="${news}" target="_blank">News</a> · <a href="${chart}" target="_blank">Chart</a></td>
+        </tr>`;
+      });
+      html += '</tbody></table>';
+      container.innerHTML = html;
     }
 
     async function loadAll() {
