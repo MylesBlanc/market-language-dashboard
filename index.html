@@ -32,7 +32,7 @@
   <h1>Core Futures Dashboard</h1>
   <p id="status">Ready</p>
   <button onclick="loadIndices()">Refresh Indices</button>
-  <button onclick="loadFull()">Load Full Results + Top/Bottom 20</button>
+  <button onclick="loadFull()">Reload Full Results + Top/Bottom 20</button>
   <p class="note">
     Universe: US top 50 by market cap · HSI top 30 · STI full 30.<br>
     <strong>Results RS</strong> = stock 1D% − index 1D%<br>
@@ -48,13 +48,13 @@
   <div class="cards" id="asia-cards"></div>
 
   <h2>Full Results (sorted by RS descending)</h2>
-  <div id="results" class="scroll note">Click "Load Full Results + Top/Bottom 20" to fetch ~110 names.</div>
+  <div id="results" class="scroll note">Loading live data automatically…</div>
 
   <h2>Top 20 (Highest Scores)</h2>
-  <div id="shortlist" class="note">Appears after full load.</div>
+  <div id="shortlist" class="note">Loading…</div>
 
   <h2>Bottom 20 (Lowest Scores)</h2>
-  <div id="bottom20" class="note">Appears after full load.</div>
+  <div id="bottom20" class="note">Loading…</div>
 
   <div class="disclaimer">
     Data delayed Yahoo Finance via proxy.cors.dev. Research aid only — not financial advice. Verify with your broker.
@@ -336,7 +336,7 @@ async function loadFull() {
   status.textContent = `Complete. ${results.length} stocks loaded. ${new Date().toLocaleString()}`;
 }
 
-loadIndices();
+loadIndices().then(() => loadFull());
 </script>
 </body>
 </html>
