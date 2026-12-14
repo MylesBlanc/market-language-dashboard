@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Core Futures Dashboard</title>
 <style>
-  body { font-family: system-ui, -apple-system, sans-serif; margin: 20px; background: #0f1419; color: #e7e9ea; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; margin: 16px; background: #0f1419; color: #e7e9ea; font-size: 15px; line-height: 1.4; }
   h1 { color: #1d9bf0; }
   h2 { border-bottom: 1px solid #38444d; padding-bottom: 6px; margin-top: 28px; }
   .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin: 16px 0; }
@@ -15,7 +15,7 @@
   .price { font-size: 1.4em; font-weight: bold; font-family: monospace; }
   .up { color: #00ba7c; }
   .down { color: #f4212e; }
-  table { width: 100%; border-collapse: collapse; margin: 16px 0; font-family: monospace; font-size: 12px; }
+  table { width: 100%; border-collapse: collapse; margin: 16px 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 13px; }
   th, td { border: 1px solid #38444d; padding: 6px 8px; text-align: left; }
   th { background: #192734; position: sticky; top: 0; }
   .note { background: #192734; padding: 12px; border-radius: 8px; margin: 16px 0; font-size: 0.95em; }
@@ -32,7 +32,7 @@
   <h1>Core Futures Dashboard</h1>
   <p id="status">Ready</p>
   <button onclick="loadIndices()">Refresh Indices</button>
-  <button onclick="loadFull()">Load Full Results + Shortlist</button>
+  <button onclick="loadFull()">Load Full Results + Top/Bottom 20</button>
   <p class="note">
     Universe: US top 50 by market cap · HSI top 30 · STI full 30.<br>
     <strong>Results RS</strong> = stock 1D% − index 1D%<br>
@@ -48,10 +48,13 @@
   <div class="cards" id="asia-cards"></div>
 
   <h2>Full Results (sorted by RS descending)</h2>
-  <div id="results" class="scroll note">Click "Load Full Results + Shortlist" to fetch ~110 names.</div>
+  <div id="results" class="scroll note">Click "Load Full Results + Top/Bottom 20" to fetch ~110 names.</div>
 
   <h2>Tradable Shortlist (Top 20)</h2>
   <div id="shortlist" class="note">Appears after full load.</div>
+
+  <h2>Bottom 20 (Lowest Scores)</h2>
+  <div id="bottom20" class="note">Appears after full load.</div>
 
   <div class="disclaimer">
     Data delayed Yahoo Finance via proxy.cors.dev. Research aid only — not financial advice. Verify with your broker.
@@ -283,7 +286,8 @@ async function loadFull() {
   html += '</tbody></table>';
   document.getElementById('results').innerHTML = html;
 
-  const top = [...results].sort((a,b) => b.score - a.score).slice(0,20);
+  const byScore = [...results].sort((a,b) => b.score - a.score);
+  const top = byScore.slice(0,20);
   let sh = `<table><thead><tr><th>Rank</th><th>Ticker</th><th>Name</th><th>Score</th><th>RS</th><th>1D %</th><th>5D %</th><th>Volume</th><th>Vol vs Avg</th><th>Sector</th><th>Linked Index</th><th>Links</th></tr></thead><tbody>`;
   top.forEach((r,i) => {
     const news = `https://finance.yahoo.com/quote/${r.ticker}/news`;
@@ -305,6 +309,30 @@ async function loadFull() {
   });
   sh += '</tbody></table>';
   document.getElementById('shortlist').innerHTML = sh;
+
+  const bottom = byScore.slice(-20).reverse();
+  let bh = `<table><thead><tr><th>Rank</th><th>Ticker</th><th>Name</th><th>Score</th><th>RS</th><th>1D %</th><th>5D %</th><th>Volume</th><th>Vol vs Avg</th><th>Sector</th><th>Linked Index</th><th>Links</th></tr></thead><tbody>`;
+  bottom.forEach((r,i) => {
+    const news = `https://finance.yahoo.com/quote/${r.ticker}/news`;
+    const chart = `https://finance.yahoo.com/quote/${r.ticker}/chart`;
+    bh += `<tr>
+      <td>${i+1}</td>
+      <td><strong>${r.ticker}</strong></td>
+      <td>${r.name}</td>
+      <td>${r.score.toFixed(2)}</td>
+      <td>${r.rs.toFixed(2)}</td>
+      <td>${r.pct1d.toFixed(2)}</td>
+      <td>${r.pct5d.toFixed(2)}</td>
+      <td>${(r.vol/1e6).toFixed(1)}M</td>
+      <td>${r.volRatio.toFixed(2)}x</td>
+      <td>${r.sector}</td>
+      <td>${r.index}</td>
+      <td><a href="${news}" target="_blank">News</a> · <a href="${chart}" target="_blank">Chart</a></td>
+    </tr>`;
+  });
+  bh += '</tbody></table>';
+  document.getElementById('bottom20').innerHTML = bh;
+
   status.textContent = `Complete. ${results.length} stocks loaded. ${new Date().toLocaleString()}`;
 }
 
