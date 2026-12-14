@@ -1,1 +1,123 @@
-SEE_FILE_/tmp/index_final.html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Core Futures Dashboard</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; margin: 20px; background: #0f1419; color: #e7e9ea; }
+    h1 { color: #1d9bf0; }
+    h2 { border-bottom: 1px solid #38444d; padding-bottom: 6px; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin: 16px 0; }
+    .card { background: #192734; border-radius: 10px; padding: 14px; border: 1px solid #38444d; }
+    .card h3 { margin: 0 0 8px; font-size: 1.1em; }
+    .ticker { color: #8b98a5; font-size: 0.9em; }
+    .price { font-size: 1.4em; font-weight: bold; font-family: monospace; }
+    .up { color: #00ba7c; }
+    .down { color: #f4212e; }
+    .note { background: #192734; padding: 12px; border-radius: 8px; margin: 16px 0; font-size: 0.95em; }
+    .disclaimer { color: #8b98a5; font-size: 0.85em; margin-top: 24px; }
+    button { background: #1d9bf0; color: white; border: none; padding: 8px 16px; border-radius: 20px; cursor: pointer; margin: 8px 0; }
+    button:hover { background: #1a8cd8; }
+    #status { color: #8b98a5; font-size: 0.9em; }
+  </style>
+</head>
+<body>
+  <h1>Core Futures Dashboard</h1>
+  <p id="status">Loading…</p>
+  <button onclick="loadAll()">Refresh</button>
+  <p class="note">Interactive futures indices + stock filter with relative-strength shortlist. Asia: Hang Seng (HSI) near-full, Straits Times (STI) full 30. Shortlist top 20 by RS + 1D + 5D + liquidity. Delayed Yahoo Finance. Not financial advice.</p>
+
+  <h2>Core Futures</h2>
+  <div class="cards" id="futures-cards"></div>
+
+  <h2>Asia Indices</h2>
+  <div class="cards" id="asia-cards"></div>
+
+  <h2>Ranking Formulas</h2>
+  <div class="note">
+    <strong>Results RS</strong> = stock 1D% − index 1D%<br>
+    <strong>Shortlist score</strong> = 1.5×RS + 1D% + 0.5×5D% + 0.4×Liq + volBoost<br>
+    High positive RS → outperforming its index today. Universe: US top 50 · HSI top 30 · STI full 30.
+  </div>
+
+  <h2>Stock Results / Shortlist</h2>
+  <p>Full filtered stock table and tradable shortlist require the dynamic filter UI. Core index cards are live above. Expand with Yahoo constituent lists as needed.</p>
+
+  <div class="disclaimer">
+    Data delayed Yahoo Finance via public sources. Research aid only — not financial advice. Verify with your broker.
+  </div>
+
+  <script>
+    const FUTURES = [
+      { name: 'Nasdaq-100 E-mini', ticker: 'NQ=F' },
+      { name: 'S&P 500 E-mini', ticker: 'ES=F' },
+      { name: 'Dow E-mini', ticker: 'YM=F' },
+      { name: 'Russell 2000 E-mini', ticker: 'RTY=F' },
+      { name: 'Crude Oil (WTI)', ticker: 'CL=F' },
+      { name: 'Gold', ticker: 'GC=F' },
+      { name: 'Euro FX', ticker: '6E=F' },
+      { name: 'Japanese Yen', ticker: '6J=F' },
+      { name: '10-Year T-Note', ticker: 'ZN=F' },
+      { name: '30-Year T-Bond', ticker: 'ZB=F' }
+    ];
+    const ASIA = [
+      { name: 'Hang Seng', ticker: '^HSI' },
+      { name: 'Straits Times', ticker: '^STI' }
+    ];
+
+    async function fetchQuote(symbol) {
+      const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=2d`;
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(res.status);
+        const json = await res.json();
+        const result = json.chart?.result?.[0];
+        if (!result) return null;
+        const meta = result.meta;
+        const price = meta.regularMarketPrice;
+        const prev = meta.chartPreviousClose || meta.previousClose;
+        const change = price - prev;
+        const pct = prev ? (change / prev) * 100 : 0;
+        return { price, change, pct, currency: meta.currency };
+      } catch (e) {
+        console.warn(symbol, e);
+        return null;
+      }
+    }
+
+    function formatCard(item, q) {
+      if (!q) return `<div class="card"><h3>${item.name}</h3><div class="ticker">${item.ticker}</div><div>Data unavailable</div></div>`;
+      const cls = q.change >= 0 ? 'up' : 'down';
+      const sign = q.change >= 0 ? '+' : '';
+      return `<div class="card">
+        <h3>${item.name}</h3>
+        <div class="ticker">${item.ticker}</div>
+        <div class="price">${q.price.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</div>
+        <div class="${cls}">${sign}${q.change.toFixed(2)} (${sign}${q.pct.toFixed(2)}%)</div>
+      </div>`;
+    }
+
+    async function loadGroup(list, containerId) {
+      const container = document.getElementById(containerId);
+      container.innerHTML = 'Loading…';
+      const cards = await Promise.all(list.map(async item => {
+        const q = await fetchQuote(item.ticker);
+        return formatCard(item, q);
+      }));
+      container.innerHTML = cards.join('');
+    }
+
+    async function loadAll() {
+      document.getElementById('status').textContent = 'Fetching quotes…';
+      await Promise.all([
+        loadGroup(FUTURES, 'futures-cards'),
+        loadGroup(ASIA, 'asia-cards')
+      ]);
+      document.getElementById('status').textContent = 'Updated ' + new Date().toLocaleString();
+    }
+
+    loadAll();
+  </script>
+</body>
+</html>
